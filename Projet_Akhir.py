@@ -2,7 +2,7 @@
 import os
 
 # Konfigurasi aplikasi
-NAMA_APP = "TERMINAL NOVEL READER"
+NAMA_APP = "NOVEL READER"
 
 # Data novel
 novel = {
