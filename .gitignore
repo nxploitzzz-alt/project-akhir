@@ -1,0 +1,7 @@
+.venv/
+__pycache__/
+*.pyc
+*.bak
+*_backup.py
+*_before.py
+*_sebelum_*.py
