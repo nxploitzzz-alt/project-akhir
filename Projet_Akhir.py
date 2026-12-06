@@ -2,7 +2,6 @@ import os
 import json
 import textwrap
 import webbrowser
-from urllib.parse import urlparse
 
 try:
     from library import search_all_sources
@@ -11,7 +10,7 @@ except ImportError:
 # =========================================================
 # KONFIGURASI
 # =========================================================
-NAMA_APP = "NOVEL READER & NOVEL CREATOR"
+NAMA_APP = "TERMINAL PERPUSTAKAAN NOVEL"
 FILE_DATA = "novel_data.json"
 GENRE_LIST = [
     "Romance",
@@ -499,6 +498,84 @@ def daftar_favorit():
     if not ditemukan:
         print("\nBelum ada novel favorit.")
     jeda()
+
+# =========================================================
+# HAPUS NOVEL LOKAL
+# =========================================================
+def hapus_novel():
+    bersihkan()
+    print("=" * 55)
+    print("HAPUS NOVEL".center(55))
+    print("=" * 55)
+    kode = pilih_novel()
+    if kode is None:
+        jeda()
+        return
+    item = novel()[kode]
+    konfirmasi = input(
+        f"\nYakin ingin menghapus '{item['judul']}' ({kode})? (y/n): "
+    ).strip().lower()
+    if konfirmasi == "y":
+        del novel()[kode]
+        # Hapus entri riwayat yang terkait dengan kode novel ini.
+        data_aplikasi["riwayat"] = [
+            riwayat for riwayat in data_aplikasi["riwayat"]
+            if not str(riwayat).startswith(f"{kode} - ")
+        ]
+        simpan_data()
+        print("Novel berhasil dihapus.")
+    else:
+        print("Penghapusan dibatalkan.")
+    jeda()
+
+
+# =========================================================
+# KELOLA FAVORIT
+# =========================================================
+def kelola_favorit():
+    while True:
+        bersihkan()
+        print("=" * 55)
+        print("KELOLA FAVORIT".center(55))
+        print("=" * 55)
+        print("\n[1] Tambahkan novel ke favorit")
+        print("[2] Hapus novel dari favorit")
+        print("[3] Lihat daftar favorit")
+        print("[4] Kembali")
+        pilihan = input("\nPilih menu: ").strip()
+
+        if pilihan in ("1", "2"):
+            daftar = [
+                (kode, item) for kode, item in novel().items()
+                if (not item.get("favorit", False) if pilihan == "1"
+                    else item.get("favorit", False))
+            ]
+            if not daftar:
+                print("\nTidak ada novel yang bisa dipilih pada kategori ini.")
+                jeda()
+                continue
+            print("\n=== DAFTAR NOVEL ===")
+            for kode, item in daftar:
+                print(f"{kode} - {item['judul']}")
+            kode = input("\nMasukkan kode novel (0 untuk batal): ").strip().upper()
+            if kode == "0":
+                continue
+            if kode not in dict(daftar):
+                print("Kode novel tidak valid.")
+            else:
+                novel()[kode]["favorit"] = pilihan == "1"
+                simpan_data()
+                print("Status favorit berhasil diperbarui.")
+            jeda()
+        elif pilihan == "3":
+            daftar_favorit()
+        elif pilihan == "4":
+            break
+        else:
+            print("Pilihan tidak valid.")
+            jeda()
+
+
 # =========================================================
 # RIWAYAT MEMBACA
 # =========================================================
@@ -515,229 +592,219 @@ def tampilkan_riwayat():
             print(f"{nomor}. {item}")
     jeda()
 # =========================================================
-# PERPUSTAKAAN WATTPAD (KATALOG TAUTAN)
-# =========================================================
-def perpustakaan_wattpad():
-    """Menyimpan tautan novel Wattpad; isi cerita dibaca di situs Wattpad."""
-    while True:
-        bersihkan()
-        daftar = data_aplikasi.setdefault("wattpad", [])
-        print("=" * 55)
-        print("PERPUSTAKAAN WATTPAD".center(55))
-        print("=" * 55)
-        print(f"Total novel tersimpan: {len(daftar)}")
-        print("\n[1] Tambahkan novel Wattpad")
-        print("[2] Lihat / buka novel Wattpad")
-        print("[3] Hapus novel dari daftar")
-        print("[4] Kembali")
-        pilihan = input("\nPilih menu: ").strip()
-
-        if pilihan == "1":
-            judul = input("Judul novel: ").strip()
-            if not judul:
-                print("Judul tidak boleh kosong!")
-                jeda()
-                continue
-            penulis = input("Nama penulis: ").strip() or "Tidak diketahui"
-            genre = pilih_genre() or "Belum ditentukan"
-            url = input("URL Wattpad (https://www.wattpad.com/story/...): ").strip()
-            parsed = urlparse(url)
-            if parsed.scheme not in ("http", "https") or not (parsed.netloc == "wattpad.com" or parsed.netloc.endswith(".wattpad.com")):
-                print("URL tidak valid. Masukkan tautan dari wattpad.com.")
-                jeda()
-                continue
-            daftar.append({"judul": judul, "penulis": penulis, "genre": genre, "url": url})
-            simpan_data()
-            print("Novel Wattpad berhasil disimpan ke perpustakaan!")
-            jeda()
-
-        elif pilihan == "2":
-            if not daftar:
-                print("Belum ada novel Wattpad tersimpan.")
-                jeda()
-                continue
-            print("\n=== DAFTAR NOVEL WATTPAD ===")
-            for nomor, item in enumerate(daftar, 1):
-                print(f"{nomor}. {item.get('judul', 'Tanpa Judul')} - {item.get('penulis', 'Tidak diketahui')} [{item.get('genre', '-') }]")
-            nomor = input("\nNomor novel yang ingin dibuka (0 untuk batal): ").strip()
-            if nomor.isdigit() and 1 <= int(nomor) <= len(daftar):
-                item = daftar[int(nomor) - 1]
-                berhasil = webbrowser.open(item["url"])
-                print("Membuka Wattpad di browser..." if berhasil else f"Buka tautan ini: {item['url']}")
-            elif nomor != "0":
-                print("Nomor tidak valid!")
-            jeda()
-
-        elif pilihan == "3":
-            if not daftar:
-                print("Daftar Wattpad masih kosong.")
-                jeda()
-                continue
-            for nomor, item in enumerate(daftar, 1):
-                print(f"{nomor}. {item.get('judul', 'Tanpa Judul')}")
-            nomor = input("Nomor yang ingin dihapus (0 untuk batal): ").strip()
-            if nomor.isdigit() and 1 <= int(nomor) <= len(daftar):
-                item = daftar.pop(int(nomor) - 1)
-                simpan_data()
-                print(f"'{item.get('judul', 'Novel')}' dihapus dari daftar.")
-            elif nomor != "0":
-                print("Nomor tidak valid!")
-            jeda()
-
-        elif pilihan == "4":
-            simpan_data()
-            break
-        else:
-            print("Pilihan tidak valid!")
-            jeda()
-
-# =========================================================
 # PERPUSTAKAAN ONLINE: 3 API PUBLIK
 # =========================================================
-def perpustakaan_online():
-    """Cari metadata novel dari Buku Indonesia, Google Books, Open Library."""
+def cari_novel_online():
+    """Cari metadata novel dari Buku Indonesia, Google Books, dan Open Library."""
     if search_all_sources is None:
-        bersihkan()
         print("Modul requests belum terpasang atau folder library belum tersedia.")
         print("Jalankan: python -m pip install -r requirements.txt")
         jeda()
         return
 
-    while True:
-        bersihkan()
-        tersimpan = data_aplikasi.setdefault("online_saved", [])
-        print("=" * 60)
-        print("PERPUSTAKAAN ONLINE - 3 SUMBER".center(60))
-        print("=" * 60)
-        print("Sumber: Buku Indonesia | Google Books | Open Library")
-        print(f"Novel online tersimpan: {len(tersimpan)}")
-        print("\n[1] Cari novel dari ketiga API")
-        print("[2] Lihat / buka novel tersimpan")
-        print("[3] Hapus novel tersimpan")
-        print("[4] Kembali")
-        pilihan = input("\nPilih menu: ").strip()
+    query = input("\nMasukkan judul / penulis / kata kunci: ").strip()
+    if not query:
+        print("Kata kunci tidak boleh kosong.")
+        jeda()
+        return
 
-        if pilihan == "1":
-            query = input("\nMasukkan judul / penulis / kata kunci: ").strip()
-            if not query:
-                print("Kata kunci tidak boleh kosong.")
-                jeda()
-                continue
+    print("\nMenghubungi ketiga sumber secara paralel...")
+    hasil, errors = search_all_sources(query, per_source=15)
+    bersihkan()
+    print("=" * 70)
+    print(f"HASIL PENCARIAN: {query}".center(70))
+    print("=" * 70)
 
-            print("\nMenghubungi ketiga sumber secara paralel...")
-            hasil, errors = search_all_sources(query, per_source=15)
-            bersihkan()
-            print("=" * 70)
-            print(f"HASIL PENCARIAN: {query}".center(70))
-            print("=" * 70)
-            if not hasil:
-                print("Belum ada hasil yang cocok dari sumber yang merespons.")
-            else:
-                for nomor, item in enumerate(hasil, 1):
-                    print(f"\n[{nomor}] {item['judul']}")
-                    print(f"    Penulis : {item['penulis']}")
-                    print(f"    Tahun   : {item['tahun']}")
-                    print(f"    Genre   : {item['genre']}")
-                    print(f"    Sumber  : {item['source']}")
-                    if item.get("sumber_lain"):
-                        print("    Juga ada: " + ", ".join(item["sumber_lain"]))
-                    if item.get("isbn"):
-                        print(f"    ISBN    : {item['isbn']}")
-                print("\n[0] Kembali")
-                nomor = input("\nNomor untuk detail / simpan / buka: ").strip()
-                if nomor.isdigit() and 1 <= int(nomor) <= len(hasil):
-                    item = hasil[int(nomor) - 1]
-                    print("\n" + "-" * 60)
-                    print("DETAIL NOVEL")
-                    print("-" * 60)
-                    print(f"Judul      : {item['judul']}")
-                    print(f"Penulis    : {item['penulis']}")
-                    print(f"Tahun      : {item['tahun']}")
-                    print(f"Genre      : {item['genre']}")
-                    print(f"Sumber     : {item['source']}")
-                    print(f"ISBN       : {item.get('isbn') or '-'}")
-                    print(f"Sampul     : {item.get('sampul') or '-'}")
-                    print(f"Tautan     : {item.get('url') or '-'}")
-                    if item.get("deskripsi"):
-                        print("\nDeskripsi:")
-                        print(textwrap.fill(item["deskripsi"][:900], width=68))
-                    print("\n[1] Simpan ke koleksi online")
-                    print("[2] Buka halaman sumber di browser")
-                    print("[3] Kembali")
-                    aksi = input("Pilih: ").strip()
-                    if aksi == "1":
-                        identitas = (item["judul"].casefold(), item["penulis"].casefold())
-                        sudah_ada = any(
-                            (x.get("judul", "").casefold(), x.get("penulis", "").casefold()) == identitas
-                            for x in tersimpan
-                        )
-                        if sudah_ada:
-                            print("Novel tersebut sudah ada di koleksi online.")
-                        else:
-                            tersimpan.append(item)
-                            simpan_data()
-                            print("Metadata novel berhasil disimpan!")
-                        jeda()
-                    elif aksi == "2":
-                        if item.get("url"):
-                            webbrowser.open(item["url"])
-                            print("Membuka halaman sumber di browser...")
-                        else:
-                            print("Tautan sumber tidak tersedia.")
-                        jeda()
-                elif nomor != "0":
-                    print("Nomor tidak valid.")
-                    jeda()
+    if not hasil:
+        print("Belum ada hasil yang cocok dari sumber yang merespons.")
+    else:
+        for nomor, item in enumerate(hasil, 1):
+            print(f"\n[{nomor}] {item['judul']}")
+            print(f"    Penulis : {item['penulis']}")
+            print(f"    Tahun   : {item['tahun']}")
+            print(f"    Genre   : {item['genre']}")
+            print(f"    Sumber  : {item['source']}")
+            if item.get("sumber_lain"):
+                print("    Juga ada: " + ", ".join(item["sumber_lain"]))
+            if item.get("isbn"):
+                print(f"    ISBN    : {item['isbn']}")
 
-            if errors:
-                print("\nCatatan sumber yang gagal diakses:")
-                for error in errors:
-                    print(f"- {error}")
-                print("Hasil dari sumber lain tetap ditampilkan jika tersedia.")
-                jeda()
-
-        elif pilihan == "2":
-            if not tersimpan:
-                print("Belum ada novel online yang disimpan.")
-                jeda()
-                continue
-            print("\n=== KOLEKSI NOVEL ONLINE ===")
-            for nomor, item in enumerate(tersimpan, 1):
-                print(f"{nomor}. {item.get('judul', 'Tanpa Judul')} - {item.get('penulis', 'Tidak diketahui')} [{item.get('source', '-') }]")
-            nomor = input("\nNomor novel untuk dibuka (0 batal): ").strip()
-            if nomor.isdigit() and 1 <= int(nomor) <= len(tersimpan):
-                item = tersimpan[int(nomor) - 1]
+        print("\n[0] Kembali")
+        nomor = input("\nNomor untuk detail / simpan / buka: ").strip()
+        if nomor.isdigit() and 1 <= int(nomor) <= len(hasil):
+            item = hasil[int(nomor) - 1]
+            print("\n" + "-" * 60)
+            print("DETAIL NOVEL")
+            print("-" * 60)
+            print(f"Judul      : {item['judul']}")
+            print(f"Penulis    : {item['penulis']}")
+            print(f"Tahun      : {item['tahun']}")
+            print(f"Genre      : {item['genre']}")
+            print(f"Sumber     : {item['source']}")
+            print(f"ISBN       : {item.get('isbn') or '-'}")
+            print(f"Sampul     : {item.get('sampul') or '-'}")
+            print(f"Tautan     : {item.get('url') or '-'}")
+            if item.get("deskripsi"):
+                print("\nDeskripsi:")
+                print(textwrap.fill(item["deskripsi"][:900], width=68))
+            print("\n[1] Simpan ke koleksi online")
+            print("[2] Buka halaman sumber di browser")
+            print("[3] Kembali")
+            aksi = input("Pilih: ").strip()
+            if aksi == "1":
+                identitas = (item["judul"].casefold(), item["penulis"].casefold())
+                tersimpan = data_aplikasi.setdefault("online_saved", [])
+                sudah_ada = any(
+                    (x.get("judul", "").casefold(), x.get("penulis", "").casefold()) == identitas
+                    for x in tersimpan
+                )
+                if sudah_ada:
+                    print("Novel tersebut sudah ada di koleksi online.")
+                else:
+                    tersimpan.append(item)
+                    simpan_data()
+                    print("Metadata novel berhasil disimpan!")
+            elif aksi == "2":
                 if item.get("url"):
                     webbrowser.open(item["url"])
                     print("Membuka halaman sumber di browser...")
                 else:
                     print("Tautan sumber tidak tersedia.")
-            elif nomor != "0":
-                print("Nomor tidak valid.")
             jeda()
 
-        elif pilihan == "3":
-            if not tersimpan:
-                print("Koleksi online masih kosong.")
+    if errors:
+        print("\nCatatan sumber yang gagal diakses:")
+        for error in errors:
+            print(f"- {error}")
+        print("Hasil dari sumber lain tetap ditampilkan jika tersedia.")
+        jeda()
+
+
+def koleksi_novel_online():
+    """Menampilkan, membuka, dan menghapus metadata yang tersimpan."""
+    while True:
+        bersihkan()
+        tersimpan = data_aplikasi.setdefault("online_saved", [])
+        print("=" * 60)
+        print("KOLEKSI NOVEL ONLINE TERSIMPAN".center(60))
+        print("=" * 60)
+        print(f"Total novel tersimpan: {len(tersimpan)}")
+        if not tersimpan:
+            print("\nBelum ada novel online yang disimpan.")
+            jeda()
+            return
+
+        for nomor, item in enumerate(tersimpan, 1):
+            print(
+                f"{nomor}. {item.get('judul', 'Tanpa Judul')} - "
+                f"{item.get('penulis', 'Tidak diketahui')} "
+                f"[{item.get('source', '-')}]"
+            )
+        print("\n[1] Buka tautan novel")
+        print("[2] Hapus dari koleksi online")
+        print("[3] Kembali")
+        pilihan = input("\nPilih menu: ").strip()
+
+        if pilihan in ("1", "2"):
+            nomor = input("Nomor novel (0 untuk batal): ").strip()
+            if nomor == "0":
+                continue
+            if not nomor.isdigit() or not 1 <= int(nomor) <= len(tersimpan):
+                print("Nomor tidak valid.")
                 jeda()
                 continue
-            for nomor, item in enumerate(tersimpan, 1):
-                print(f"{nomor}. {item.get('judul', 'Tanpa Judul')}")
-            nomor = input("Nomor yang ingin dihapus (0 batal): ").strip()
-            if nomor.isdigit() and 1 <= int(nomor) <= len(tersimpan):
-                item = tersimpan.pop(int(nomor) - 1)
-                simpan_data()
-                print(f"'{item.get('judul', 'Novel')}' dihapus dari koleksi online.")
-            elif nomor != "0":
-                print("Nomor tidak valid.")
+            indeks = int(nomor) - 1
+            item = tersimpan[indeks]
+            if pilihan == "1":
+                if item.get("url"):
+                    webbrowser.open(item["url"])
+                    print("Membuka halaman sumber di browser...")
+                else:
+                    print("Tautan sumber tidak tersedia.")
+            else:
+                konfirmasi = input(
+                    f"Yakin menghapus '{item.get('judul', 'Novel')}'? (y/n): "
+                ).strip().lower()
+                if konfirmasi == "y":
+                    tersimpan.pop(indeks)
+                    simpan_data()
+                    print("Novel dihapus dari koleksi online.")
+                else:
+                    print("Penghapusan dibatalkan.")
+            jeda()
+        elif pilihan == "3":
+            return
+        else:
+            print("Pilihan tidak valid.")
             jeda()
 
+
+# =========================================================
+# PERPUSTAKAAN NOVEL (MENU GABUNGAN)
+# =========================================================
+def perpustakaan_novel():
+    while True:
+        bersihkan()
+        total_favorit = sum(
+            1 for item in novel().values() if item.get("favorit", False)
+        )
+        total_online = len(data_aplikasi.setdefault("online_saved", []))
+        print("=" * 60)
+        print("PERPUSTAKAAN NOVEL".center(60))
+        print("=" * 60)
+        print(f"Novel pribadi : {len(novel())}")
+        print(f"Novel favorit : {total_favorit}")
+        print(f"Novel online  : {total_online}")
+        print("\n[1] Cari Novel Online (3 API)")
+        print("[2] Koleksi Novel Online Tersimpan")
+        print("[3] Buat Novel Baru")
+        print("[4] Edit Novel")
+        print("[5] Kelola Favorit")
+        print("[6] Hapus Novel")
+        print("[7] Kembali")
+        print("\n" + "=" * 60)
+        pilihan = input("Pilih menu (1-7): ").strip()
+
+        if pilihan == "1":
+            bersihkan()
+            cari_novel_online()
+        elif pilihan == "2":
+            koleksi_novel_online()
+        elif pilihan == "3":
+            buat_novel()
         elif pilihan == "4":
-            simpan_data()
-            break
+            edit_novel()
+        elif pilihan == "5":
+            kelola_favorit()
+        elif pilihan == "6":
+            hapus_novel()
+        elif pilihan == "7":
+            return
         else:
-            print("Pilihan tidak valid!")
+            print("Pilihan tidak valid.")
             jeda()
+
+
+# =========================================================
+# STATISTIK PERPUSTAKAAN
+# =========================================================
+def statistik_perpustakaan():
+    bersihkan()
+    total_novel = len(novel())
+    total_bab = sum(len(item.get("bab", [])) for item in novel().values())
+    total_favorit = sum(
+        1 for item in novel().values() if item.get("favorit", False)
+    )
+    total_online = len(data_aplikasi.setdefault("online_saved", []))
+    print("=" * 60)
+    print("STATISTIK PERPUSTAKAAN".center(60))
+    print("=" * 60)
+    print(f"Total novel pribadi       : {total_novel}")
+    print(f"Total bab                 : {total_bab}")
+    print(f"Total novel favorit       : {total_favorit}")
+    print(f"Total novel online        : {total_online}")
+    print(f"Total aktivitas membaca   : {len(data_aplikasi.get('riwayat', []))}")
+    jeda()
 
 
 # =========================================================
@@ -748,49 +815,28 @@ def main():
     while True:
         bersihkan()
         total_favorit = sum(
-            1 for item in novel().values() if item["favorit"]
+            1 for item in novel().values() if item.get("favorit", False)
         )
-        print("=" * 55)
-        print(NAMA_APP.center(55))
-        print("=" * 55)
+        print("=" * 60)
+        print(NAMA_APP.center(60))
+        print("=" * 60)
         print(f"Total Novel   : {len(novel())}")
         print(f"Total Favorit : {total_favorit}")
-        print("\n[1] Katalog novel")
-        print("[2] Baca novel")
-        print("[3] Buat novel sendiri")
-        print("[4] Edit novel")
-        print("[5] Cari novel berdasarkan genre")
-        print("[6] Tambah / Hapus favorit")
-        print("[7] Daftar favorit")
-        print("[8] Riwayat membaca")
-        print(f"Total Wattpad  : {len(data_aplikasi.get('wattpad', []))}")
-        print(f"Novel online  : {len(data_aplikasi.get('online_saved', []))}")
-        print("[9] Perpustakaan Online (3 API)")
-        print("[10] Perpustakaan Wattpad")
-        print("[11] Keluar")
-        print("\n" + "=" * 55)
-        pilih = input("Pilih menu (1-11): ").strip()
+        print(f"Novel Online  : {len(data_aplikasi.setdefault('online_saved', []))}")
+        print("\n[1] Perpustakaan Novel")
+        print("[2] Riwayat Membaca")
+        print("[3] Statistik Perpustakaan")
+        print("[4] Keluar")
+        print("\n" + "=" * 60)
+        pilih = input("Pilih menu (1-4): ").strip()
+
         if pilih == "1":
-            katalog()
+            perpustakaan_novel()
         elif pilih == "2":
-            baca_novel()
-        elif pilih == "3":
-            buat_novel()
-        elif pilih == "4":
-            edit_novel()
-        elif pilih == "5":
-            cari_novel()
-        elif pilih == "6":
-            favorit()
-        elif pilih == "7":
-            daftar_favorit()
-        elif pilih == "8":
             tampilkan_riwayat()
-        elif pilih == "9":
-            perpustakaan_online()
-        elif pilih == "10":
-            perpustakaan_wattpad()
-        elif pilih == "11":
+        elif pilih == "3":
+            statistik_perpustakaan()
+        elif pilih == "4":
             simpan_data()
             bersihkan()
             print("Terima kasih telah menggunakan NOVEL READER!")
@@ -798,6 +844,8 @@ def main():
         else:
             print("Pilihan tidak valid!")
             jeda()
+
+
 # =========================================================
 # MENJALANKAN APLIKASI
 # =========================================================
